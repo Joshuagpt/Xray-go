@@ -93,6 +93,8 @@ ARGO_PROTOCOL="http2"
 ARGO_PORT="8001"
 ARGO_DOMAIN=""
 ARGO_TOKEN=""
+UUID_ARG=""
+ARGO_CONNECTIONS_ARG=""
 
 ENABLE_REALITY=false
 REALITY_PORT_ARG=""
@@ -155,6 +157,14 @@ for arg in "$@"; do
         argo-token*)
             val="${clean_arg#argo-token}"
             ARGO_TOKEN="${val#=}"
+            ;;
+        argo-connections*)
+            val="${clean_arg#argo-connections}"
+            ARGO_CONNECTIONS_ARG="${val#=}"
+            ;;
+        uuid*)
+            val="${clean_arg#uuid}"
+            UUID_ARG="${val#=}"
             ;;
         reality-dest*)
             ENABLE_REALITY=true
@@ -531,7 +541,11 @@ if [ "$enable_argo" = true ]; then
     unzip -qo "${work_dir}/xray.zip" -d "${work_dir}/" && rm -f "${work_dir}/xray.zip"
     chmod +x "${work_dir}/xray"
     
-    uuid=$(cat /proc/sys/kernel/random/uuid)
+    if [ -n "$UUID_ARG" ]; then
+        uuid="$UUID_ARG"
+    else
+        uuid=$(cat /proc/sys/kernel/random/uuid)
+    fi
     xhttp_h2_path="${uuid}-xh2"
     xhttp_h3_path="${uuid}-xh3"
     argo_path="${uuid}-argo"
@@ -541,6 +555,15 @@ if [ "$enable_argo" = true ]; then
         argo_connections="1"
         argo_proto_lower=$(echo "$ARGO_PROTOCOL" | tr '[:upper:]' '[:lower:]')
         [ "$argo_proto_lower" = "http2" ] && argo_connections="4"
+        # 自定义连接数优先
+        if [ -n "$ARGO_CONNECTIONS_ARG" ]; then
+            if [[ "$ARGO_CONNECTIONS_ARG" =~ ^[1-9][0-9]*$ ]]; then
+                argo_connections="$ARGO_CONNECTIONS_ARG"
+            else
+                red "错误：argo-connections 必须是正整数！"
+                exit 1
+            fi
+        fi
 
     yellow "---> 启用 xHTTP + Argo 固定隧道 (协议: ${ARGO_PROTOCOL}, 连接数: ${argo_connections})..."
         

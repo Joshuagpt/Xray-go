@@ -298,6 +298,13 @@
         </div>
         <p class="desc">勾选协议并设置变量 即时生成一键安装命令</p>
     </div>
+
+    <div class="row-grid" style="margin: 12px 0;">
+        <div class="form-group">
+            <label class="field-label">Xray UUID（留空=自动生成）</label>
+            <input type="text" id="xrayUUID" placeholder="留空：自动生成 UUID">
+        </div>
+    </div>
     
     <div class="protocols-grid">
         
@@ -400,6 +407,12 @@
                         <input type="text" id="argoToken" placeholder="Tunnel Token">
                     </div>
                 </div>
+                <div class="row-grid" style="margin-top: 8px;">
+                    <div class="form-group">
+                        <label class="field-label">Argo 连接数（留空=按协议默认）</label>
+                        <input type="text" id="argoConnections" placeholder="例如：2">
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -468,6 +481,12 @@ document.addEventListener('DOMContentLoaded', function() {
         let cmd = "bash <(curl -Ls https://raw.githubusercontent.com/Joshuagpt/Xray-go/main/xray-go.sh)";
         let params = [];
 
+        // Xray UUID
+        let xrayUUID = document.getElementById('xrayUUID').value.trim();
+        if (xrayUUID) {
+            params.push(`uuid="${xrayUUID}"`);
+        }
+
         // 1. NaiveProxy
         if (document.getElementById('chkNaive').checked) {
             let nh2 = document.getElementById('naiveH2').checked;
@@ -520,11 +539,15 @@ document.addEventListener('DOMContentLoaded', function() {
             let aPort = document.getElementById('argoPort').value.trim() || '8001';
             let aDomain = document.getElementById('argoDomain').value.trim();
             let aToken = document.getElementById('argoToken').value.trim();
+            let aConnections = document.getElementById('argoConnections').value.trim();
 
             params.push(`argo-protocol="${aProto}"`);
             params.push(`argo-port="${aPort}"`);
             if (aDomain) params.push(`argo-domain="${aDomain}"`);
             if (aToken) params.push(`argo-token="${aToken}"`);
+            if (aConnections) {
+                params.push(`argo-connections="${aConnections}"`);
+            }
         }
 
         // 4. VLESS-TCP-Reality
