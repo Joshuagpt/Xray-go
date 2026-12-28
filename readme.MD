@@ -6,7 +6,7 @@
 <br>
 
 ## Xray-go 极速/防QoS/抗封锁 部署方案 （VPS服务器版）
-**NaïveProxy（H3直连）** / **XHTTP（H3直连）** / **XHTTP-Argo 双模UDP隧道** / **VLESS-TCP-REALITY Vision**
+**Hysteria2（官方核心）** / **XHTTP（H3直连）** / **XHTTP-Argo 双模UDP隧道** / **VLESS-TCP-REALITY Vision**
 <br>
 
 <p align="left" style="margin: 20px 0 16px 0;">
@@ -23,7 +23,7 @@
 
 ## 🚀 核心特性
 
-*   **⚡ NaïveProxy H3 直连**：谷歌网络栈，使用 HTTP/3 标准UDP传输，实现极低延迟与高并发吞吐。速度对标TUIC协议，但不易被运营商QoS。
+*   **⚡ Hysteria2 官方核心**：基于 QUIC 的高速代理，抗丢包、低延迟，适合复杂网络环境；证书通过 Cloudflare API 自动申请。
 *   **⚡ XHTTP H3 直连**：packet-up模式，使用 HTTP/3 标准UDP传输，实现极低延迟与高并发吞吐。速度对标TUIC协议，但不易被运营商QoS。
 *   **☁️ Argo 双模UDP隧道**：隧道protocol选择quic，客户端设置H3，让Argo隧道全段跑UDP！服务器 IP 隐藏、Cloudflare CDN 加速及零端口暴露。
 *   **🔒 VLESS-TCP-REALITY Vision**：（最新封443端口提醒，建议备选或放弃！）“曾经” 是经典的抗封锁协议，完美伪装 TLS 流量，Vision流控，免疫主动探测。
@@ -35,7 +35,7 @@
 
 | 协议组合 | 核心优势 | 适用场景 |
 | :--- | :--- | :--- |
-| **NaïveProxy + H3 (QUIC)** | ✅谷歌网络栈，HTTP/3 标准 UDP 传输，不易被QoS | 主力高速直连协议 |
+| **Hysteria2** | ✅官方核心，QUIC 传输，抗丢包、高吞吐 | 主力高速直连协议 |
 | **XHTTP + H3 (QUIC)** | ✅HTTP/3 标准 UDP 传输，不易被QoS | 主力高速直连协议 |
 | **XHTTP + Argo 双模UDP隧道** | ✅Argo隧道变身UDP协议！隐藏真实 IP，内网穿透，支持优选域名/ip | IP 被墙或极限封锁网络环境 |
 | **VLESS + TCP + REALITY Vision** | ✅无域名要求 | 晚高峰易受TCP拥塞影响，建议备选 |
@@ -75,7 +75,7 @@ apk update && apk add curl bash
 或以 `root` 权限运行以下指令 **（建议先复制到记事本，再设置变量）**：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/Joshuagpt/Xray-go/main/xray-go.sh) naive-h2="" naive-h3="" naive-domain="" naive-api="" xhttp-h2="" xhttp-h3="" xhttp-domain="" xhttp-api="" argo-protocol="http2" argo-port="8001" argo-domain="" argo-token="" reality-dest="addons.mozilla.org" reality-port=""
+bash <(curl -Ls https://raw.githubusercontent.com/Joshuagpt/Xray-go/main/xray-go.sh) hy2="" hy2-domain="" hy2-api="" hy2-password="" xhttp-h2="" xhttp-h3="" xhttp-domain="" xhttp-api="" argo-protocol="http2" argo-port="8001" argo-domain="" argo-token="" reality-dest="addons.mozilla.org" reality-port="" uuid="" argo-connections=""
  ```
 <br>
 
@@ -83,15 +83,27 @@ bash <(curl -Ls https://raw.githubusercontent.com/Joshuagpt/Xray-go/main/xray-go
 
 <br>
 
-**naive-h2=""**：双引号中留空，表示部署naiveproxy-h2+随机端口
+**hy2=""**：启用 Hysteria2，双引号留空表示端口随机
 
 <br>
 
-**naive-h2="12345"**：表示部署naiveproxy-h2+指定12345端口
+**hy2="443"**：启用 Hysteria2 并指定 UDP 端口 443
 
 <br>
 
-删除变量 **naive-h2=""**：表示放弃部署naiveproxy-h2
+**hy2-domain="hy2.example.com"**：Hysteria2 域名（必填，Cloudflare DNS 需关闭黄云）
+
+<br>
+
+**hy2-api="CF_API_Token"**：用于 DNS-01 申请证书的 Cloudflare API Token（必填）
+
+<br>
+
+**hy2-password=""**：可选，留空则自动生成并持久化
+
+<br>
+
+删除变量 **hy2=""**：表示不部署 Hysteria2
 
 <br>
 

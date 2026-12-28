@@ -308,36 +308,30 @@
     
     <div class="protocols-grid">
         
-        <!-- 1. NaiveProxy -->
-        <div class="protocol-section" data-sec="naive">
+        <!-- 1. Hysteria2 -->
+        <div class="protocol-section" data-sec="hy2">
             <label class="checkbox-label">
-                <input type="checkbox" id="chkNaive" class="proto-toggle"> 1. NaiveProxy
+                <input type="checkbox" id="chkHy2" class="proto-toggle"> 1. Hysteria2
             </label>
             <div class="sub-options">
                 <div class="row-grid">
                     <div class="form-group">
-                        <label class="field-label">TCP协议</label>
-                        <div class="proto-port-box">
-                            <label><input type="checkbox" id="naiveH2" checked> HTTP/2</label>
-                            <input type="text" id="naiveH2Port" placeholder="留空：端口随机">
-                        </div>
+                        <label class="field-label">监听端口（UDP，留空=随机）</label>
+                        <input type="text" id="hy2Port" placeholder="留空：端口随机">
                     </div>
                     <div class="form-group">
                         <label class="field-label">域名（<span class="badge-req">必填</span> Cloudflare DNS关闭黄云）</label>
-                        <input type="text" id="naiveDomain" placeholder="naive.example.com">
+                        <input type="text" id="hy2Domain" placeholder="hy2.example.com">
                     </div>
                 </div>
                 <div class="row-grid">
                     <div class="form-group">
-                        <label class="field-label">UDP协议</label>
-                        <div class="proto-port-box">
-                            <label><input type="checkbox" id="naiveH3" checked> HTTP/3</label>
-                            <input type="text" id="naiveH3Port" placeholder="留空：端口随机">
-                        </div>
+                        <label class="field-label">API（<span class="badge-req">必填</span> CF API Token）</label>
+                        <input type="text" id="hy2Api" placeholder="CF API Token">
                     </div>
                     <div class="form-group">
-                        <label class="field-label">API（<span class="badge-req">必填</span> 可与XHTTP共用API）</label>
-                        <input type="text" id="naiveApi" placeholder="CF API Token">
+                        <label class="field-label">密码（留空=自动生成）</label>
+                        <input type="text" id="hy2Password" placeholder="留空：自动生成">
                     </div>
                 </div>
             </div>
@@ -457,10 +451,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const secName = section.getAttribute('data-sec');
             if (this.checked) {
                 section.classList.add('active');
-                if (secName === 'naive') {
-                    document.getElementById('naiveH2').checked = true;
-                    document.getElementById('naiveH3').checked = true;
-                } else if (secName === 'xhttp') {
+                if (secName === 'xhttp') {
                     document.getElementById('xhttpH2').checked = true;
                     document.getElementById('xhttpH3').checked = true;
                 }
@@ -487,27 +478,17 @@ document.addEventListener('DOMContentLoaded', function() {
             params.push(`uuid="${xrayUUID}"`);
         }
 
-        // 1. NaiveProxy
-        if (document.getElementById('chkNaive').checked) {
-            let nh2 = document.getElementById('naiveH2').checked;
-            let nh3 = document.getElementById('naiveH3').checked;
-            let nh2Port = document.getElementById('naiveH2Port').value.trim();
-            let nh3Port = document.getElementById('naiveH3Port').value.trim();
-            let nDomain = document.getElementById('naiveDomain').value.trim();
-            let nApi = document.getElementById('naiveApi').value.trim();
-            
-            if (nh2) {
-                params.push(`naive-h2="${nh2Port}"`);
-            }
-            if (nh3) {
-                params.push(`naive-h3="${nh3Port}"`);
-            }
-            if (nDomain) {
-                params.push(`naive-domain="${nDomain}"`);
-            }
-            if (nApi) {
-                params.push(`naive-api="${nApi}"`);
-            }
+        // 1. Hysteria2
+        if (document.getElementById('chkHy2').checked) {
+            let hy2Port = document.getElementById('hy2Port').value.trim();
+            let hy2Domain = document.getElementById('hy2Domain').value.trim();
+            let hy2Api = document.getElementById('hy2Api').value.trim();
+            let hy2Password = document.getElementById('hy2Password').value.trim();
+
+            params.push(`hy2="${hy2Port}"`);
+            if (hy2Domain) params.push(`hy2-domain="${hy2Domain}"`);
+            if (hy2Api) params.push(`hy2-api="${hy2Api}"`);
+            if (hy2Password) params.push(`hy2-password="${hy2Password}"`);
         }
 
         // 2. xHTTP 直连

@@ -75,12 +75,11 @@ download_file() {
 # ==============================================================================
 # 1. 解析一键部署指令参数
 # ==============================================================================
-ENABLE_NAIVE_H2=false
-NAIVE_H2_PORT_ARG=""
-ENABLE_NAIVE_H3=false
-NAIVE_H3_PORT_ARG=""
-NAIVE_DOMAIN=""
-NAIVE_API=""
+ENABLE_HY2=false
+HY2_PORT_ARG=""
+HY2_DOMAIN=""
+HY2_API=""
+HY2_PASSWORD_ARG=""
 
 ENABLE_XHTTP_H2=false
 XHTTP_H2_PORT_ARG=""
@@ -106,23 +105,22 @@ for arg in "$@"; do
     clean_arg="${clean_arg//\'/}"
     
     case "$clean_arg" in
-        naive-h2*)
-            ENABLE_NAIVE_H2=true
-            val="${clean_arg#naive-h2}"
-            NAIVE_H2_PORT_ARG="${val#=}"
+        hy2-domain*)
+            val="${clean_arg#hy2-domain}"
+            HY2_DOMAIN="${val#=}"
             ;;
-        naive-h3*)
-            ENABLE_NAIVE_H3=true
-            val="${clean_arg#naive-h3}"
-            NAIVE_H3_PORT_ARG="${val#=}"
+        hy2-api*)
+            val="${clean_arg#hy2-api}"
+            HY2_API="${val#=}"
             ;;
-        naive-domain*)
-            val="${clean_arg#naive-domain}"
-            NAIVE_DOMAIN="${val#=}"
+        hy2-password*)
+            val="${clean_arg#hy2-password}"
+            HY2_PASSWORD_ARG="${val#=}"
             ;;
-        naive-api*)
-            val="${clean_arg#naive-api}"
-            NAIVE_API="${val#=}"
+        hy2*)
+            ENABLE_HY2=true
+            val="${clean_arg#hy2}"
+            HY2_PORT_ARG="${val#=}"
             ;;
         xhttp-h2*)
             ENABLE_XHTTP_H2=true
@@ -202,15 +200,14 @@ get_free_port() {
 }
 
 # 计算各协议启用状态与端口
-enable_naive=false
-if [ "$ENABLE_NAIVE_H2" = true ] || [ "$ENABLE_NAIVE_H3" = true ]; then
-    if [ -z "$NAIVE_DOMAIN" ] || [ -z "$NAIVE_API" ]; then
-        red "错误：NaiveProxy 缺少必填参数（domain/api），部署已中止！"
+enable_hy2=false
+if [ "$ENABLE_HY2" = true ]; then
+    if [ -z "$HY2_DOMAIN" ] || [ -z "$HY2_API" ]; then
+        red "错误：Hysteria2 缺少必填参数（hy2-domain / hy2-api），部署已中止！"
         exit 1
     fi
-    enable_naive=true
-    [ "$ENABLE_NAIVE_H2" = true ] && naive_h2_port=$(get_free_port "$NAIVE_H2_PORT_ARG")
-    [ "$ENABLE_NAIVE_H3" = true ] && naive_h3_port=$(get_free_port "$NAIVE_H3_PORT_ARG")
+    enable_hy2=true
+    hy2_port=$(get_free_port "$HY2_PORT_ARG")
 fi
 
 # 2. 严格校验 Argo 隧道必填参数
@@ -236,7 +233,7 @@ if [ "$ENABLE_REALITY" = true ]; then
     reality_port=$(get_free_port "$REALITY_PORT_ARG")
 fi
 
-if [ "$enable_naive" = false ] && [ "$enable_xhttp_direct" = false ] && [ "$enable_argo" = false ] && [ "$ENABLE_REALITY" = false ]; then
+if [ "$enable_hy2" = false ] && [ "$enable_xhttp_direct" = false ] && [ "$enable_argo" = false ] && [ "$ENABLE_REALITY" = false ]; then
     yellow "提示：未检测到有效协议及变量，脚本未启动！"
     exit 0
 fi
@@ -245,12 +242,14 @@ fi
 # 2. 环境初始化与依赖安装
 # ==============================================================================
 work_dir="/etc/xray"
-SBX_DIR="/usr/local/singbox_naive"
-NAIVE_CERT_DIR="/root/easyshare/naive"
+HY2_DIR="/usr/local/hysteria"
+HY2_CERT_DIR="/root/easyshare/hy2"
 XHTTP_CERT_DIR="/root/easyshare/xhttp"
 
 systemctl stop xray 2>/dev/null || rc-service xray stop 2>/dev/null || true
-systemctl stop naive 2>/dev/null || true
+systemctl stop hysteria 2>/dev/null || rc-service hysteria stop 2>/dev/null || true
+pkill -9 -f "/usr/local/hysteria/hysteria" 2>/dev/null || true
+pkill -9 -f "/usr/local/singbox_naive/sing-box" 2>/dev/null || true
 pkill -9 -f cloudflared 2>/dev/null || true
 
 green "正在初始化环境与安装必要依赖，请耐心等待..."
@@ -320,159 +319,77 @@ issue_cf_cert() {
         --cert-file "${dest_dir}/cert.crt" \
         --key-file "${dest_dir}/private.key" \
         --fullchain-file "${dest_dir}/fullchain.cer" \
-        --reloadcmd "rc-service xray restart 2>/dev/null; rc-service naive restart 2>/dev/null; systemctl restart xray naive >/dev/null 2>&1" >/dev/null 2>&1
+        --reloadcmd "rc-service xray restart 2>/dev/null; rc-service hysteria restart 2>/dev/null; systemctl restart xray hysteria >/dev/null 2>&1" >/dev/null 2>&1
         
     [[ ! -f "${dest_dir}/fullchain.cer" ]] && red "错误：证书安装至 ${dest_dir} 失败！" && exit 1
     green "域名 [${domain}] 证书申请并配置成功！"
 }
 
 # ==============================================================================
-# 4. 部署 NaiveProxy (基于 sing-box core 1.13以上)
+# 4. 部署 Hysteria2（官方核心）
 # ==============================================================================
-if [ "$enable_naive" = true ]; then
-    yellow "---> 开始部署 NaiveProxy (sing-box core)..."
-    mkdir -p "${SBX_DIR}"
-    
-    uuid_file="${SBX_DIR}/uuid"
-    if [ ! -f "$uuid_file" ]; then
-        naive_uuid=$(cat /proc/sys/kernel/random/uuid | tr -d '-' | cut -c 1-16)
-        echo "$naive_uuid" > "$uuid_file"
+if [ "$enable_hy2" = true ]; then
+    yellow "---> 开始部署 Hysteria2 (官方核心)..."
+    mkdir -p "${HY2_DIR}"
+
+    # 密码：优先使用传入值，否则生成并持久化
+    hy2_pass_file="${HY2_DIR}/password"
+    if [ -n "$HY2_PASSWORD_ARG" ]; then
+        hy2_password="$HY2_PASSWORD_ARG"
+        echo "$hy2_password" > "$hy2_pass_file"
+    elif [ -f "$hy2_pass_file" ]; then
+        hy2_password=$(cat "$hy2_pass_file")
     else
-        naive_uuid=$(cat "$uuid_file")
+        hy2_password=$(cat /proc/sys/kernel/random/uuid | tr -d '-' | cut -c 1-16)
+        echo "$hy2_password" > "$hy2_pass_file"
     fi
+    chmod 600 "$hy2_pass_file"
 
-    # 申请 NaiveProxy 域名证书
-    issue_cf_cert "$NAIVE_DOMAIN" "$NAIVE_API" "$NAIVE_CERT_DIR"
+    # Cloudflare DNS-01 申请证书
+    issue_cf_cert "$HY2_DOMAIN" "$HY2_API" "$HY2_CERT_DIR"
 
-    echo "正在获取最新 sing-box core..."
-    SB_VERSION=""
-    for i in {1..3}; do
-        # 尝试通过 GitHub API 获取最新 Release 标签
-        SB_VERSION=$(curl -s --connect-timeout 20 "https://api.github.com/repos/SagerNet/sing-box/releases/latest" | grep '"tag_name":' | head -n 1 | sed -E 's/.*"v([^"]+)".*/\1/' | tr -d '[:space:]')
-        [ -n "$SB_VERSION" ] && break
-        sleep 2
-    done
-    
-    # 兜底逻辑：如果 API 获取失败或为空，锁定为 1.14.4 稳定版
-    if [ -z "$SB_VERSION" ]; then
-        SB_VERSION="1.14.4"
-        yellow "未检测到在线版本，已启用 1.14.4 稳定版。"
-    else
-        echo "检测到 sing-box 最新版本: v${SB_VERSION}"
-    fi
+    # 下载官方 Hysteria2 二进制
+    case "${GO_ARCH}" in
+        amd64) HY2_BIN_ARCH="amd64" ;;
+        arm64) HY2_BIN_ARCH="arm64" ;;
+        *) HY2_BIN_ARCH="amd64" ;;
+    esac
+    echo "正在下载 Hysteria2 官方核心 (linux-${HY2_BIN_ARCH})..."
+    download_file "${HY2_DIR}/hysteria" "https://github.com/apernet/hysteria/releases/latest/download/hysteria-linux-${HY2_BIN_ARCH}" || exit 1
+    chmod +x "${HY2_DIR}/hysteria"
 
-    SB_URL="https://github.com/SagerNet/sing-box/releases/download/v${SB_VERSION}/sing-box-${SB_VERSION}-linux-${GO_ARCH}.tar.gz"
-    echo "正在下载 sing-box v${SB_VERSION}..."
-    download_file "/tmp/sing-box.tar.gz" "$SB_URL" || exit 1
+    # 写入服务端配置
+    cat > "${HY2_DIR}/config.yaml" << EOF
+listen: :${hy2_port}
 
-    rm -rf /tmp/sing-box-*
-    tar -xzf /tmp/sing-box.tar.gz -C /tmp/ || {
-        red "错误: sing-box 解压失败！请稍后再试。"
-        rm -f /tmp/sing-box.tar.gz
-        exit 1
-    }
+tls:
+  cert: ${HY2_CERT_DIR}/fullchain.cer
+  key: ${HY2_CERT_DIR}/private.key
 
-    extracted_dir=$(ls -d /tmp/sing-box-*-linux-${GO_ARCH} 2>/dev/null | head -n 1)
-    if [ -d "$extracted_dir" ] && [ -f "$extracted_dir/sing-box" ]; then
-        mv "$extracted_dir/sing-box" "${SBX_DIR}/sing-box"
-        chmod +x "${SBX_DIR}/sing-box"
-        green "已启动 sing-box core 服务..."
-    else
-        red "错误: 未能定位解压后的 sing-box 二进制文件！"
-        exit 1
-    fi
-    rm -rf /tmp/sing-box* /tmp/sing-box.tar.gz
+auth:
+  type: password
+  password: ${hy2_password}
 
-    # ==============================================================================
-    # 构建 H2 与 H3 节点配置块
-    # ==============================================================================
-    naive_inbounds=""
-
-    # 1. 构建 H2 节点（TCP）
-    if [ "$ENABLE_NAIVE_H2" = true ]; then
-        naive_inbounds='    {
-      "type": "naive",
-      "tag": "naive-h2-in",
-      "network": "tcp",
-      "listen": "::",
-      "listen_port": '"$naive_h2_port"',
-      "users": [
-        {
-          "username": "'"$naive_uuid"'",
-          "password": "'"$naive_uuid"'"
-        }
-      ],
-      "tls": {
-        "enabled": true,
-        "alpn": [
-          "h2",
-          "http/1.1"
-        ],
-        "certificate_path": "'"$NAIVE_CERT_DIR"'/fullchain.cer",
-        "key_path": "'"$NAIVE_CERT_DIR"'/private.key"
-      }
-    }'
-    fi
-
-    # 2. 构建 H3 节点（QUIC ）
-    if [ "$ENABLE_NAIVE_H3" = true ]; then
-        h3_block='    {
-      "type": "naive",
-      "tag": "naive-h3-in",
-      "network": "udp",
-      "listen": "::",
-      "listen_port": '"$naive_h3_port"',
-      "users": [
-        {
-          "username": "'"$naive_uuid"'",
-          "password": "'"$naive_uuid"'"
-        }
-      ],
-      "quic_congestion_control": "bbr",
-      "tls": {
-        "enabled": true,
-        "alpn": [
-          "h3"
-        ],
-        "certificate_path": "'"$NAIVE_CERT_DIR"'/fullchain.cer",
-        "key_path": "'"$NAIVE_CERT_DIR"'/private.key"
-      }
-    }'
-        
-        # 安全拼接：
-        if [ -n "$naive_inbounds" ]; then
-            naive_inbounds="${naive_inbounds},"$'\n'"$h3_block"
-        else
-            naive_inbounds="$h3_block"
-        fi
-    fi
-
-  # 写入 JSON 配置文件
-    cat > "${SBX_DIR}/config.json" << EOF
-{
-  "log": {
-    "disabled": false,
-    "level": "warning",
-    "timestamp": true
-  },
-  "inbounds": [
-$naive_inbounds
-  ]
-}
+masquerade:
+  type: proxy
+  proxy:
+    url: https://www.bing.com
+    rewriteHost: true
 EOF
+    chmod 600 "${HY2_DIR}/config.yaml"
 
-    # 写入 systemd / OpenRC 服务并启动
+    # systemd / OpenRC
     if pidof systemd >/dev/null 2>&1 || [ -d /etc/systemd/system ]; then
-        cat > /etc/systemd/system/naive.service << EOF
+        cat > /etc/systemd/system/hysteria.service << EOF
 [Unit]
-Description=Sing-box NaiveProxy Service
+Description=Hysteria2 Server
 After=network.target nss-lookup.target
 
 [Service]
 User=root
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
-ExecStart=${SBX_DIR}/sing-box run -c ${SBX_DIR}/config.json
+ExecStart=${HY2_DIR}/hysteria server -c ${HY2_DIR}/config.yaml
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=infinity
@@ -481,23 +398,25 @@ LimitNOFILE=infinity
 WantedBy=multi-user.target
 EOF
         systemctl daemon-reload
-        systemctl enable --now naive >/dev/null 2>&1
+        systemctl enable --now hysteria >/dev/null 2>&1
+        green "已启动 Hysteria2 服务..."
     else
-        cat > /etc/init.d/naive << 'EOF'
+        cat > /etc/init.d/hysteria << 'EOF'
 #!/sbin/openrc-run
-description="Sing-box NaiveProxy Service"
-command="/usr/local/singbox_naive/sing-box"
-command_args="run -c /usr/local/singbox_naive/config.json"
-pidfile="/run/naive.pid"
+description="Hysteria2 Server"
+command="/usr/local/hysteria/hysteria"
+command_args="server -c /usr/local/hysteria/config.yaml"
+pidfile="/run/hysteria.pid"
 command_background="yes"
 
 depend() {
     need net
 }
 EOF
-        chmod +x /etc/init.d/naive
-        rc-update add naive default
-        rc-service naive restart
+        chmod +x /etc/init.d/hysteria
+        rc-update add hysteria default
+        rc-service hysteria restart
+        green "已启动 Hysteria2 服务 (OpenRC)..."
     fi
 fi
 
@@ -783,7 +702,7 @@ fi
 # ==============================================================================
 # 6. 统一防火墙放行
 # ==============================================================================
-for p in "$naive_h2_port" "$naive_h3_port" "$xhttp_h2_port" "$xhttp_h3_port" "$reality_port"; do
+for p in "$hy2_port" "$xhttp_h2_port" "$xhttp_h3_port" "$reality_port"; do
     [ -z "$p" ] && continue
     if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
         ufw allow $p/tcp >/dev/null 2>&1
@@ -830,11 +749,10 @@ cfip_h2="www.visa.com.hk"
 cfip_h3="www.teamviewer.com"
 cfport="443"
 
-# 1. NaiveProxy 输出
-if [ "$enable_naive" = true ]; then
-    green "[sing-box] NaiveProxy 节点 (支持 Hiddify / Karing)："
-    [ "$ENABLE_NAIVE_H2" = true ] && echo -e "\e[1;33mnaive+https://${naive_uuid}:${naive_uuid}@${NAIVE_DOMAIN}:${naive_h2_port}?security=tls&sni=${NAIVE_DOMAIN}#${isp}%20Naive-H2%20${ESS}\e[0m"
-    [ "$ENABLE_NAIVE_H3" = true ] && echo -e "\e[1;33mnaive+quic://${naive_uuid}:${naive_uuid}@${NAIVE_DOMAIN}:${naive_h3_port}?congestion_control=bbr&security=tls&sni=${NAIVE_DOMAIN}#${isp}%20Naive-H3%20${ESS}\e[0m"
+# 1. Hysteria2 输出
+if [ "$enable_hy2" = true ]; then
+    green "[Hysteria2] 官方核心节点 (支持 v2rayN / Hiddify / Karing / NekoBox / Clash Meta)："
+    echo -e "\e[1;33mhysteria2://${hy2_password}@${HY2_DOMAIN}:${hy2_port}/?sni=${HY2_DOMAIN}&insecure=0#${isp}%20Hysteria2%20${ESS}\e[0m"
     echo "------------------------------------------------------------------------------------------"
 fi
 
@@ -869,8 +787,8 @@ fi
 # ==============================================================================
 # 8. 自动配置跨平台证书续期定时任务 (Cron)
 # ==============================================================================
-# 【只有当 NaiveProxy 启用（100%绑定 acme）或者 xHTTP 直连确实成功调用了 acme 申请时才执行
-if [ "$enable_naive" = true ] || [ "$xhttp_use_acme" = true ]; then
+# 【只有当 Hysteria2 启用（100%绑定 acme）或者 xHTTP 直连确实成功调用了 acme 申请时才执行
+if [ "$enable_hy2" = true ] || [ "$xhttp_use_acme" = true ]; then
     
     if ! command -v crontab >/dev/null 2>&1; then
         if command -v apt >/dev/null 2>&1; then

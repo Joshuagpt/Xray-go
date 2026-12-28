@@ -1,10 +1,13 @@
-bash -c '
+#!/bin/bash
+
 green() { echo -e "\e[1;32m$1\033[0m"; }
 yellow() { echo -e "\e[1;33m$1\033[0m"; }
 red() { echo -e "\e[1;31m$1\033[0m"; }
 
 ARGO_DOMAIN_FILE="/etc/xray/argo_domain"
-SBX_CONF="/usr/local/singbox_naive/config.json"
+HY2_CONF="/usr/local/hysteria/config.yaml"
+HY2_PASS_FILE="/usr/local/hysteria/password"
+HY2_CERT="/root/easyshare/hy2/fullchain.cer"
 XRAY_CONF="/etc/xray/config.json"
 
 # 1. 若传入了域名参数，则保存固定 Argo 域名
@@ -15,7 +18,7 @@ if [ -n "$1" ]; then
     green "已保存固定 Argo 域名: $(cat "$ARGO_DOMAIN_FILE")"
 fi
 
-if [ ! -f "$SBX_CONF" ] && [ ! -f "$XRAY_CONF" ]; then
+if [ ! -f "$HY2_CONF" ] && [ ! -f "$XRAY_CONF" ]; then
     red "未检测到任何已部署的节点配置！"
     exit 1
 fi
@@ -40,17 +43,15 @@ isp=$(echo "$uc" | sed "y/ABCDEFGHIJKLMNOPQRSTUVWXYZ/ᴀʙᴄᴅᴇꜰɢʜɪᴊ�
 [[ -z "$isp" ]] && isp="ɴᴅ"
 ESS="ᴇꜱꜱ"
 
-# 2. NaiveProxy 节点
-if [ -f "$SBX_CONF" ]; then
-    naive_domain=$(openssl x509 -in /root/easyshare/naive/fullchain.cer -noout -subject 2>/dev/null | sed -n "s/.*CN *= *\([^,]*\).*/\1/p" | xargs)
-    naive_uuid=$(jq -r ".inbounds[0].users[0].username // empty" "$SBX_CONF")
-    naive_h2_port=$(jq -r ".inbounds[] | select(.tag==\"naive-h2-in\") | .listen_port // empty" "$SBX_CONF")
-    naive_h3_port=$(jq -r ".inbounds[] | select(.tag==\"naive-h3-in\") | .listen_port // empty" "$SBX_CONF")
+# 2. Hysteria2 节点
+if [ -f "$HY2_CONF" ]; then
+    hy2_domain=$(openssl x509 -in "$HY2_CERT" -noout -subject 2>/dev/null | sed -n "s/.*CN *= *\([^,]*\).*/\1/p" | xargs)
+    hy2_password=$(cat "$HY2_PASS_FILE" 2>/dev/null | tr -d "[:space:]")
+    hy2_port=$(grep -E "^listen:" "$HY2_CONF" 2>/dev/null | sed -E "s/.*:([0-9]+).*/\1/")
 
-    if [ -n "$naive_uuid" ] && [ -n "$naive_domain" ]; then
-        green "[sing-box] NaiveProxy 节点 (支持 Hiddify / Karing)："
-        [ -n "$naive_h2_port" ] && yellow "naive+https://${naive_uuid}:${naive_uuid}@${naive_domain}:${naive_h2_port}?security=tls&sni=${naive_domain}#${isp}%20Naive-H2%20${ESS}"
-        [ -n "$naive_h3_port" ] && yellow "naive+quic://${naive_uuid}:${naive_uuid}@${naive_domain}:${naive_h3_port}?congestion_control=bbr&security=tls&sni=${naive_domain}#${isp}%20Naive-H3%20${ESS}"
+    if [ -n "$hy2_password" ] && [ -n "$hy2_domain" ] && [ -n "$hy2_port" ]; then
+        green "[Hysteria2] 官方核心节点 (支持 v2rayN / Hiddify / Karing / NekoBox / Clash Meta)："
+        yellow "hysteria2://${hy2_password}@${hy2_domain}:${hy2_port}/?sni=${hy2_domain}&insecure=0#${isp}%20Hysteria2%20${ESS}"
         echo "------------------------------------------------------------------------------------------"
     fi
 fi
@@ -93,21 +94,23 @@ if [ -f "$XRAY_CONF" ]; then
             yellow "vless://${uuid}@www.visa.com.hk:443?encryption=none&security=tls&alpn=h2&sni=${argo_domain}&fp=chrome&type=xhttp&mode=auto&host=${argo_domain}&path=${argo_path}#${isp}%20Argo-H2%20${ESS}"
             yellow "vless://${uuid}@www.teamviewer.com:443?encryption=none&security=tls&alpn=h3&sni=${argo_domain}&fp=chrome&type=xhttp&mode=auto&host=${argo_domain}&path=${argo_path}#${isp}%20Argo-H3%20${ESS}"
         else
-            red "未找到已保存的固定 Argo 域名！请在命令末尾传入域名执行一次，例如：... -- argo.example.com"
+            yellow "vless://${uuid}@www.visa.com.hk:443?encryption=none&security=tls&alpn=h2&sni=你的Argo域名&fp=chrome&type=xhttp&mode=auto&host=你的Argo域名&path=${argo_path}#${isp}%20Argo-H2%20${ESS}"
+            yellow "vless://${uuid}@www.teamviewer.com:443?encryption=none&security=tls&alpn=h3&sni=你的Argo域名&fp=chrome&type=xhttp&mode=auto&host=你的Argo域名&path=${argo_path}#${isp}%20Argo-H3%20${ESS}"
+            yellow "提示：可执行 bash info.sh 你的Argo域名 以保存域名并生成完整链接"
         fi
         echo "------------------------------------------------------------------------------------------"
     fi
 
-    # 3.3 VLESS TCP Reality Vision
+    # 3.3 Reality
     reality_port=$(jq -r ".inbounds[] | select(.tag==\"tcp-reality\") | .port // empty" "$XRAY_CONF")
     if [ -n "$reality_port" ]; then
-        reality_sni=$(jq -r ".inbounds[] | select(.tag==\"tcp-reality\") | .streamSettings.realitySettings.serverNames[0]" "$XRAY_CONF")
-        reality_sid=$(jq -r ".inbounds[] | select(.tag==\"tcp-reality\") | .streamSettings.realitySettings.shortIds[0]" "$XRAY_CONF")
-        priv_key=$(jq -r ".inbounds[] | select(.tag==\"tcp-reality\") | .streamSettings.realitySettings.privateKey" "$XRAY_CONF")
-        pbk=$(/etc/xray/xray x25519 -i "$priv_key" 2>/dev/null | awk -F":" "/Password|PublicKey/ {print \$2}" | xargs)
-        green "[Xray-core] VLESS TCP Reality Vision 节点 (支持 v2rayN / Hiddify / Karing / NekoBox)："
-        yellow "vless://${uuid}@${server_ip}:${reality_port}?encryption=none&security=reality&sni=${reality_sni}&fp=chrome&pbk=${pbk}&sid=${reality_sid}&type=tcp&flow=xtls-rprx-vision#${isp}%20Reality-Vision%20${ESS}"
+        pbk=$(jq -r ".inbounds[] | select(.tag==\"tcp-reality\") | .streamSettings.realitySettings.publicKey // empty" "$XRAY_CONF" 2>/dev/null)
+        # public key may not be in server config - try private only server side
+        sid=$(jq -r ".inbounds[] | select(.tag==\"tcp-reality\") | .streamSettings.realitySettings.shortIds[0] // empty" "$XRAY_CONF")
+        sni=$(jq -r ".inbounds[] | select(.tag==\"tcp-reality\") | .streamSettings.realitySettings.serverNames[0] // empty" "$XRAY_CONF")
+        green "[Xray-core] VLESS TCP Reality Vision 节点："
+        yellow "vless://${uuid}@${server_ip}:${reality_port}?encryption=none&security=reality&sni=${sni}&fp=chrome&sid=${sid}&type=tcp&flow=xtls-rprx-vision#${isp}%20Reality-Vision%20${ESS}"
+        yellow "提示：Reality 公钥请以部署时输出为准（服务端配置通常仅存私钥）"
         echo "------------------------------------------------------------------------------------------"
     fi
 fi
-' -- "你的固定Argo域名"

@@ -10,12 +10,12 @@ red() { echo -e "\e[1;31m$1\033[0m"; }
 [[ $EUID -ne 0 ]] && red "请在 root 用户下运行此卸载脚本！" && exit 1
 
 echo "=========================================================================================="
-yellow " 正在开始完全卸载 Xray-core、Sing-box、Argo 隧道、acme.sh 及定时守护..."
+yellow " 正在开始完全卸载 Xray-core、Hysteria2、Argo 隧道、acme.sh 及定时守护..."
 echo "=========================================================================================="
 
 # 1. 停止并禁用 systemd 服务
 if pidof systemd >/dev/null 2>&1 || [ -d /etc/systemd/system ]; then
-    for svc in xray cloudflared naive; do
+    for svc in xray cloudflared hysteria naive; do
         if systemctl list-unit-files | grep -q "^${svc}.service"; then
             echo "正在停止并移除 ${svc} 服务..."
             systemctl stop "$svc" >/dev/null 2>&1
@@ -29,7 +29,7 @@ fi
 
 # 2. 兼容清理 OpenRC 服务 (Alpine 等系统)
 if command -v rc-service >/dev/null 2>&1; then
-    for svc in xray cloudflared naive; do
+    for svc in xray cloudflared hysteria naive; do
         if [ -f "/etc/init.d/${svc}" ]; then
             echo "正在停止并移除 OpenRC 服务 ${svc}..."
             rc-service "$svc" stop >/dev/null 2>&1
@@ -42,12 +42,14 @@ fi
 # 3. 彻底结束残留进程
 pkill -9 -f "/etc/xray/xray" 2>/dev/null || true
 pkill -9 -f "/etc/xray/cloudflared" 2>/dev/null || true
+pkill -9 -f "/usr/local/hysteria/hysteria" 2>/dev/null || true
 pkill -9 -f "/usr/local/singbox_naive/sing-box" 2>/dev/null || true
 pkill -9 -f "cloudflared" 2>/dev/null || true
 
 # 4. 清理程序文件、配置及证书目录
 echo "正在清理安装目录、配置文件及证书残留..."
 rm -rf /etc/xray
+rm -rf /usr/local/hysteria
 rm -rf /usr/local/singbox_naive
 rm -rf /root/easyshare
 rm -rf /tmp/sing-box* /tmp/xray*
