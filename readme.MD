@@ -1,5 +1,5 @@
 <div style="display: flex; align-items: center; gap: 24px; margin: 30px 0 20px 0;">
-  <img src="https://github.com/eishare/X-Shield/blob/main/logo.png" alt="Xray-go Logo" width="100" style="display: block; border-radius: 14px; flex-shrink: 0; border: none;">
+  <img src="logo.png" alt="Xray-go Logo" width="100" style="display: block; border-radius: 14px; flex-shrink: 0; border: none;">
   <div style="font-size: 34px; font-weight: 900; line-height: 1.25; color: #24292e;">
   </div>
 </div>
@@ -68,7 +68,7 @@ apk update && apk add curl bash
 
 ## ⚙️ 快速安装
 
-> 👉 **请优先使用快速一键部署功能：** [https://Joshuagpt.github.io/Xray-go/](https://eishare.github.io/Xray-go/)
+> 👉 **请优先使用快速一键部署功能：** [https://Joshuagpt.github.io/Xray-go/](https://Joshuagpt.github.io/Xray-go/)
 >
 > **[ 此为基于 GitHub Pages 托管的纯静态页面，所有配置只在浏览器本地生成，不上传、不存储、不记录任何输入数据；页面代码`index.html`已开源，见上方文件目录↑ ]**
 
@@ -129,4 +129,4 @@ bash <(curl -Ls https://raw.githubusercontent.com/Joshuagpt/Xray-go/main/uninsta
 
 ### 📈 Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=eishare/Xray-go&type=Date)](https://star-history.com/#eishare/Xray-go&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=Joshuagpt/Xray-go&type=Date)](https://star-history.com/#Joshuagpt/Xray-go&Date)

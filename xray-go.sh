@@ -901,4 +901,4 @@ if [ "$enable_naive" = true ] || [ "$xhttp_use_acme" = true ]; then
     echo "=========================================================================================="
 fi
 echo "一键卸载 (如需移除 Xray-go，请执行)："
-yellow "bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/uninstall.sh)"
+yellow "bash <(curl -Ls https://raw.githubusercontent.com/Joshuagpt/Xray-go/main/uninstall.sh)"
