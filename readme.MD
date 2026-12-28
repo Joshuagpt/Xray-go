@@ -99,7 +99,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.s
 🔍 一键查看已部署的节点链接
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/info.sh) 
+bash <(curl -Ls https://raw.githubusercontent.com/Joshuagpt/Xray-go/main/info.sh) 
  ```
 **因部署环节未保存变量，需手动在Host、SNI两处补上argo domain**
 <br>
@@ -109,7 +109,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/info.sh)
 部署方案未达预期？请使用以下指令卸载：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/uninstall.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/Joshuagpt/Xray-go/main/uninstall.sh)
 ```
 
 ---
